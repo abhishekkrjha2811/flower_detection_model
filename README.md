@@ -1,38 +1,30 @@
-# 🌸 Flower Detection Model UI
+# 🌸 Flower Detection AI
 
-A beautiful and interactive web application for flower classification using a trained deep learning model.
+A beautiful and interactive web application for flower classification using a PyTorch ResNet50 deep learning model.
 
 ## Features
 
 - 📤 **Image Upload**: Upload flower images from your device
 - 📹 **Webcam Support**: Take photos directly using your webcam
 - 🎨 **Beautiful UI**: Modern and responsive design with gradients and animations
-- 📊 **Detailed Results**: Shows prediction confidence and top 3 predictions
+- 📊 **Detailed Results**: Shows prediction confidence and top predictions
+- 🎯 **Confidence Threshold**: Adjustable confidence settings for accuracy control
 - 💡 **User-friendly**: Easy-to-use interface with helpful tips
 
 ## Supported Flower Types
 
-The model can identify the following flower types:
-- Daisy 🌼
-- Dandelion
-- Rose 🌹
-- Sunflower 🌻
-- Tulip 🌷
-- Lily
-- Orchid
-- Carnation
-- Iris
-- Marigold
-- Chrysanthemum
-- Hibiscus
-- Lavender
-- Poppy
-- Jasmine
+The ResNet50 model can identify the following 5 flower types:
+- 🌼 **Daisy**
+- **Dandelion** 
+- 🌹 **Rose**
+- 🌻 **Sunflower**
+- 🌷 **Tulip**
 
 ## Installation
 
 1. Make sure you have Python 3.8+ installed
 2. Install the required packages:
+
    ```bash
    pip install -r requirements.txt
    ```
@@ -40,8 +32,9 @@ The model can identify the following flower types:
 ## Usage
 
 1. Run the application:
+
    ```bash
-   streamlit run flower_detection_app.py
+   streamlit run app.py
    ```
 
 2. Open your web browser and go to the URL shown in the terminal (usually `http://localhost:8501`)
@@ -50,14 +43,19 @@ The model can identify the following flower types:
    - **Upload Image**: Click "Browse files" and select a flower image
    - **Use Webcam**: Click the camera button to take a photo
 
-4. View the prediction results with confidence scores!
+4. Adjust the confidence threshold in the sidebar for more accurate predictions
+
+5. View the prediction results with confidence scores!
 
 ## Model Information
 
-- **Architecture**: Convolutional Neural Network (CNN)
+- **Architecture**: ResNet50 CNN (PyTorch)
 - **Input Size**: 224x224x3 (RGB images)
-- **Classes**: 15 different flower types
-- **Weights**: Loaded from `best_val_acc_model.weights.h5`
+- **Classes**: 5 flower types
+- **Weights**: Loaded from `flower_classification.pth`
+- **Framework**: PyTorch
+- **Preprocessing**: ImageNet normalization
+- **Depth**: 50 layers with residual connections
 
 ## Tips for Best Results
 
@@ -65,30 +63,34 @@ The model can identify the following flower types:
 - Ensure the flower is the main subject in the image
 - Avoid blurry or very dark images
 - Try different angles if the first prediction seems incorrect
+- Adjust confidence threshold for better accuracy control
 
 ## File Structure
 
-```
+```text
 flower_detection_model/
-├── flower_detection_app.py    # Main application file
-├── best_val_acc_model.weights.h5    # Pre-trained model weights
+├── app.py                     # Main Streamlit application
+├── flower_classification.pth  # PyTorch ResNet50 model weights
 ├── requirements.txt           # Python dependencies
-└── README.md                 # This file
+└── README.md                  # This file
 ```
 
 ## Troubleshooting
 
 If you encounter any issues:
 
-1. **Model loading errors**: Ensure the `best_val_acc_model.weights.h5` file is in the same directory
-2. **Camera not working**: Check browser permissions for camera access
-3. **Slow predictions**: The first prediction might take longer as the model loads
+1. **Model loading errors**: Ensure the `flower_classification.pth` file is in the same directory
+2. **PyTorch not found**: Install PyTorch with `pip install torch torchvision`
+3. **Camera not working**: Check browser permissions for camera access
+4. **Slow predictions**: The first prediction might take longer as the model loads
 
 ## Customization
 
 You can customize the application by:
-- Modifying the `FLOWER_CLASSES` list to match your model's classes
-- Adjusting the model architecture in the `load_model()` function
+
+- Modifying the flower classes in the `load_model()` function
+- Adjusting the confidence threshold default value
 - Changing the UI colors and styling in the CSS section
+- Adding new preprocessing transforms for different image types
 
 Enjoy classifying flowers! 🌸
