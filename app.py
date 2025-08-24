@@ -1,8 +1,12 @@
 import streamlit as st
-import tensorflow as tf
+import torch
+import torch.nn as nn
+import torchvision.transforms as transforms
+import torchvision.models as models
 import numpy as np
 from PIL import Image
 import cv2
+import os
 
 # Configure page
 st.set_page_config(
@@ -99,105 +103,85 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# Try common flower dataset sizes
-POSSIBLE_CLASSES = {
-    5: ['daisy', 'dandelion', 'rose', 'sunflower', 'tulip'],
-    102: [f'flower_class_{i}' for i in range(102)],
-    10: [f'flower_type_{i}' for i in range(10)]
-}
-
 @st.cache_resource
 def load_model():
-    """Load VGG16-based model with automatic architecture detection"""
+    """Load PyTorch ResNet50 model"""
     
-    # Try the most common architecture first (silently)
-    with st.spinner("🤖 Loading AI model..."):
-        for num_classes in [5, 102, 10]:
-            try:
-                # Create VGG16 base
-                base_model = tf.keras.applications.VGG16(
-                    weights=None,
-                    include_top=False,
-                    input_shape=(224, 224, 3)
-                )
-                
-                # Try with Flatten layer (common architecture)
-                model = tf.keras.Sequential([
-                    base_model,
-                    tf.keras.layers.Flatten(),
-                    tf.keras.layers.Dense(512, activation='relu'),
-                    tf.keras.layers.Dropout(0.5),
-                    tf.keras.layers.Dense(num_classes, activation='softmax')
-                ])
-                
-                # Try to load weights
-                model.load_weights('best_val_acc_model.weights.h5')
-                return model, POSSIBLE_CLASSES[num_classes]
-                
-            except:
-                continue
-        
-        # If above fails, try with GlobalAveragePooling2D
-        for num_classes in [5, 102, 10]:
-            try:
-                base_model = tf.keras.applications.VGG16(
-                    weights=None,
-                    include_top=False,
-                    input_shape=(224, 224, 3)
-                )
-                
-                model = tf.keras.Sequential([
-                    base_model,
-                    tf.keras.layers.GlobalAveragePooling2D(),
-                    tf.keras.layers.Dense(512, activation='relu'),
-                    tf.keras.layers.Dropout(0.5),
-                    tf.keras.layers.Dense(num_classes, activation='softmax')
-                ])
-                
-                model.load_weights('best_val_acc_model.weights.h5')
-                return model, POSSIBLE_CLASSES[num_classes]
-                
-            except:
-                continue
-    
-    st.error("❌ Could not load model. Please check your weights file.")
-    return None, None
+    with st.spinner("🤖 Loading ResNet50 AI model..."):
+        try:
+            # Define flower classes
+            flower_classes = ['daisy', 'dandelion', 'rose', 'sunflower', 'tulip']
+            
+            # Create ResNet50 model
+            model = models.resnet50(weights=None)  # Don't load pretrained weights
+            
+            # Modify the final layer for 5 flower classes
+            num_features = model.fc.in_features
+            model.fc = nn.Linear(num_features, 5)
+            
+            # Load the trained weights
+            model.load_state_dict(torch.load('flower_classification.pth', map_location='cpu'))
+            
+            # Set to evaluation mode
+            model.eval()
+            
+            return model, flower_classes
+            
+        except Exception as e:
+            st.error(f"❌ Could not load ResNet50 model: {str(e)}")
+            st.error("Please make sure 'flower_classification.pth' exists in the project folder.")
+            return None, None
 
 def preprocess_image(image):
-    """Preprocess image for VGG16"""
-    # Resize to 224x224
-    img = image.resize((224, 224))
-    img_array = np.array(img)
+    """Preprocess image for PyTorch ResNet50"""
     
-    # Convert to RGB if needed
-    if img_array.shape[-1] == 4:  # RGBA
-        img_array = img_array[:,:,:3]
+    # Define transforms (standard ImageNet preprocessing for ResNet50)
+    transform = transforms.Compose([
+        transforms.Resize((224, 224)),
+        transforms.ToTensor(),
+        transforms.Normalize(mean=[0.485, 0.456, 0.406], 
+                           std=[0.229, 0.224, 0.225])
+    ])
     
-    # Normalize
-    img_array = img_array.astype(np.float32) / 255.0
+    # Convert PIL image to RGB if needed
+    if image.mode != 'RGB':
+        image = image.convert('RGB')
+    
+    # Apply transforms
+    img_tensor = transform(image)
     
     # Add batch dimension
-    img_array = np.expand_dims(img_array, axis=0)
+    img_tensor = img_tensor.unsqueeze(0)
     
-    return img_array
+    return img_tensor
 
 def predict_flower(model, flower_classes, image, confidence_threshold=0.7):
-    """Make prediction with confidence threshold"""
+    """Make prediction with PyTorch model"""
+    # Preprocess image
     processed_img = preprocess_image(image)
-    prediction = model.predict(processed_img)
-    predicted_class_idx = np.argmax(prediction[0])
-    confidence = float(prediction[0][predicted_class_idx])
+    
+    # Make prediction
+    with torch.no_grad():
+        outputs = model(processed_img)
+        probabilities = torch.nn.functional.softmax(outputs, dim=1)
+        
+    # Convert to numpy for easier handling
+    probabilities = probabilities.numpy()[0]
+    
+    # Get predicted class
+    predicted_class_idx = np.argmax(probabilities)
+    confidence = float(probabilities[predicted_class_idx])
     predicted_class = flower_classes[predicted_class_idx]
     
     # Check if confidence meets threshold
     meets_threshold = confidence >= confidence_threshold
     
-    return predicted_class, confidence, meets_threshold, prediction[0]
+    return predicted_class, confidence, meets_threshold, probabilities
 
 # Main app
 st.markdown('<div class="main-container">', unsafe_allow_html=True)
 st.markdown('<h1 class="main-header">🌸 Flower Detection AI 🌸</h1>', unsafe_allow_html=True)
-st.markdown('<p class="subtitle">Powered by VGG16 Deep Learning Model</p>', unsafe_allow_html=True)
+st.markdown('<p class="subtitle">Powered by ResNet50 Deep Learning Model</p>', unsafe_allow_html=True)
 
 # Load model
 model_result = load_model()
@@ -252,10 +236,11 @@ with st.sidebar:
     st.markdown("---")
     st.markdown("### 🔧 Model Info")
     st.markdown("""
-    - **Architecture**: VGG16 CNN
+    - **Architecture**: ResNet50 CNN
     - **Input Size**: 224x224 pixels
     - **Model Type**: Transfer Learning
     - **Classes**: 5 flower types
+    - **Depth**: 50 layers with residual connections
     """)
 
 # Input method selection
